@@ -1,19 +1,12 @@
 
+import csv
+import os
+import numpy as np
+import pandas as pd
 import matplotlib.pyplot as plt
 
-# Sample study sessions
-sessions = [
-    {"day": 1, "subject": "Python", "minutes": 45},
-    {"day": 1, "subject": "Maths", "minutes": 30},
-    {"day": 2, "subject": "Physics", "minutes": 60},
-    {"day": 2, "subject": "Python", "minutes": 40},
-    {"day": 3, "subject": "Maths", "minutes": 50},
-    {"day": 3, "subject": "Physics", "minutes": 35},
-    {"day": 4, "subject": "Python", "minutes": 60},
-    {"day": 4, "subject": "Maths", "minutes": 45},
-    {"day": 5, "subject": "Physics", "minutes": 55},
-    {"day": 5, "subject": "Python", "minutes": 30}
-]
+
+FILE = "study_log.csv"
 
 days = {
     1: "Monday",
@@ -26,126 +19,210 @@ days = {
 }
 
 
-# Add a new study session
+# StudySession class
+class StudySession:
+
+    def __init__(self, day, subject, minutes):
+        self.day = day
+        self.subject = subject
+        self.minutes = minutes
+
+
+# Create sample CSV if it does not exist
+def create_sample_file():
+
+    if not os.path.exists(FILE):
+
+        sample_data = [
+            [1, "Python", 45],
+            [1, "Maths", 30],
+            [2, "Physics", 60],
+            [2, "Python", 40],
+            [3, "Maths", 50],
+            [3, "Physics", 35],
+            [4, "Python", 60],
+            [4, "Maths", 45],
+            [5, "Physics", 55],
+            [5, "Python", 30]
+        ]
+
+        with open(FILE, "w", newline="") as file:
+            writer = csv.writer(file)
+            writer.writerow(["day", "subject", "minutes"])
+            writer.writerows(sample_data)
+
+
+# Add a study session
 def add_session():
-    day = int(input("Enter day (1-7): "))
 
-    if day < 1 or day > 7:
-        print("Invalid day!")
-        return
+    try:
+        day = int(input("Enter day (1-7): "))
 
-    subject = input("Enter subject: ").strip()
+        if day < 1 or day > 7:
+            print("Invalid day!")
+            return
 
-    if subject == "":
-        print("Subject cannot be empty!")
-        return
+        subject = input("Enter subject: ").strip()
 
-    minutes = int(input("Enter study minutes: "))
+        if subject == "":
+            print("Subject cannot be empty!")
+            return
 
-    if minutes <= 0:
-        print("Minutes must be positive!")
-        return
+        minutes = int(input("Enter minutes studied: "))
 
-    sessions.append({
-        "day": day,
-        "subject": subject,
-        "minutes": minutes
-    })
+        if minutes <= 0:
+            print("Minutes must be positive!")
+            return
 
-    print("Session added successfully!")
+        session = StudySession(day, subject, minutes)
+
+        with open(FILE, "a", newline="") as file:
+            writer = csv.writer(file)
+            writer.writerow([
+                session.day,
+                session.subject,
+                session.minutes
+            ])
+
+        print("Study session saved successfully!")
+
+    except ValueError:
+        print("Invalid input! Enter numbers correctly.")
 
 
-# View all study sessions
+# View saved sessions
 def view_sessions():
-    print("\n--- SAVED STUDY SESSIONS ---")
 
-    for i, session in enumerate(sessions, start=1):
-        print(i, days[session["day"]],
-              session["subject"],
-              session["minutes"], "minutes")
+    try:
+        df = pd.read_csv(FILE)
+
+        print("\n--- SAVED STUDY SESSIONS ---")
+
+        df["Day"] = df["day"].map(days)
+        print(df[["Day", "subject", "minutes"]].to_string(index=False))
+
+    except FileNotFoundError:
+        print("Error: Study CSV file not found.")
+
+    except Exception as e:
+        print("Error:", e)
 
 
-# Show study summary
+# Study time analysis
 def show_summary():
-    total = 0
-    subject_totals = {}
 
-    for session in sessions:
-        total += session["minutes"]
+    try:
+        df = pd.read_csv(FILE)
 
-        subject = session["subject"]
+        # Convert minutes into NumPy array
+        minutes = np.array(df["minutes"])
 
-        if subject in subject_totals:
-            subject_totals[subject] += session["minutes"]
-        else:
-            subject_totals[subject] = session["minutes"]
+        print("\n--- STUDY SUMMARY ---")
 
-    print("\n--- STUDY SUMMARY ---")
-    print("Total study time:", total, "minutes")
-    print("Total hours:", round(total / 60, 2))
+        print("Total study time:", np.sum(minutes), "minutes")
 
-    print("\nSubject-wise study time:")
+        print("Average study time:",
+              round(np.mean(minutes), 2), "minutes")
 
-    for subject, minutes in subject_totals.items():
-        print(subject, ":", minutes, "minutes")
+        print("Longest study session:",
+              np.max(minutes), "minutes")
+
+        print("\n--- SUBJECT-WISE TOTAL ---")
+        print(df.groupby("subject")["minutes"].sum())
+
+        print("\n--- DAY-WISE TOTAL ---")
+
+        day_summary = df.groupby("day")["minutes"].sum()
+        day_summary.index = day_summary.index.map(days)
+
+        print(day_summary)
+
+    except FileNotFoundError:
+        print("Error: Study CSV file not found.")
+
+    except Exception as e:
+        print("Error:", e)
 
 
 # Display charts
 def display_charts():
-    subject_totals = {}
-    day_totals = {}
 
-    for session in sessions:
-        subject = session["subject"]
-        day = days[session["day"]]
-        minutes = session["minutes"]
+    try:
+        df = pd.read_csv(FILE)
 
-        subject_totals[subject] = subject_totals.get(subject, 0) + minutes
-        day_totals[day] = day_totals.get(day, 0) + minutes
+        # Subject-wise bar chart
+        subject_data = df.groupby("subject")["minutes"].sum()
 
-    # Subject-wise chart
-    plt.figure()
-    plt.bar(subject_totals.keys(), subject_totals.values())
-    plt.title("Study Time by Subject")
-    plt.xlabel("Subjects")
-    plt.ylabel("Minutes")
-    plt.show()
+        plt.figure()
+        plt.bar(subject_data.index, subject_data.values)
+        plt.title("Study Time by Subject")
+        plt.xlabel("Subjects")
+        plt.ylabel("Minutes")
+        plt.tight_layout()
+        plt.savefig("subject_chart.png")
+        plt.show()
 
-    # Day-wise chart
-    plt.figure()
-    plt.bar(day_totals.keys(), day_totals.values())
-    plt.title("Study Time by Day")
-    plt.xlabel("Days")
-    plt.ylabel("Minutes")
-    plt.show()
+        # Day-wise line chart
+        day_data = df.groupby("day")["minutes"].sum()
+        day_data = day_data.sort_index()
+
+        plt.figure()
+        plt.plot(
+            [days[d] for d in day_data.index],
+            day_data.values,
+            marker="o"
+        )
+
+        plt.title("Study Time by Day")
+        plt.xlabel("Days")
+        plt.ylabel("Minutes")
+        plt.tight_layout()
+        plt.savefig("day_chart.png")
+        plt.show()
+
+        print("Both charts saved successfully!")
+
+    except FileNotFoundError:
+        print("Error: Study CSV file not found.")
+
+    except Exception as e:
+        print("Error:", e)
 
 
 # Main menu
-while True:
-    print("\n===== WEEKLY STUDY TIME TRACKER =====")
-    print("1. Add Study Session")
-    print("2. View Saved Sessions")
-    print("3. Show Study Summary")
-    print("4. Display Charts")
-    print("5. Exit")
+def main():
 
-    choice = input("Enter your choice: ")
+    create_sample_file()
 
-    if choice == "1":
-        add_session()
+    while True:
 
-    elif choice == "2":
-        view_sessions()
+        print("\n===== WEEKLY STUDY TIME TRACKER =====")
+        print("1. Add Study Session")
+        print("2. View Saved Sessions")
+        print("3. Show Study Summary")
+        print("4. Display Charts")
+        print("5. Exit")
 
-    elif choice == "3":
-        show_summary()
+        choice = input("Enter your choice: ")
 
-    elif choice == "4":
-        display_charts()
+        if choice == "1":
+            add_session()
 
-    elif choice == "5":
-        print("Thank you for using Study Tracker!")
-        break
+        elif choice == "2":
+            view_sessions()
 
-    else:
-        print("Invalid choice! Try again.")
+        elif choice == "3":
+            show_summary()
+
+        elif choice == "4":
+            display_charts()
+
+        elif choice == "5":
+            print("Thank you for using Study Tracker!")
+            break
+
+        else:
+            print("Invalid choice! Try again.")
+
+
+main()
